@@ -29,6 +29,8 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.subseg{margin:-4px 0 12px}
 .card{background:var(--card);border-radius:var(--r);padding:16px;border:1px solid var(--line)}
 .kpi .l{color:var(--mut);font-size:12.5px}.kpi .v{font-size:22px;font-weight:700;margin-top:4px;white-space:nowrap}
 .kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
@@ -87,6 +89,11 @@ svg text{font-size:11px;fill:#7b8984}
  nav.bottom .navbtn.on{background:none}
  main{padding:14px 12px 100px}
  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .k3 .kpi .v{font-size:13px}
+ .k3 .kpi .v span{padding:0 4px!important}
+ .k3 .kpi .l,.k3 .kpi .s{font-size:10.5px}
+ .k3 .card{padding:8px}
  .g2{grid-template-columns:1fr}
  .fab{bottom:78px}
  .kpi .v{font-size:19px}
@@ -361,6 +368,26 @@ function barChart(groups,series,{h=220,line=null,fmtV=fmt0}={}){
 /* ===================== DASHBOARD ===================== */
 function varCard(ym){let v=0;for(const t of S.txs){if(t.type==='fatura'&&ymOf(t.date)===ym)v+=t.amount}return v}
 function kpi(l,v,s,plain){return `<div class="card kpi"><div class="l">${l}</div><div class="v">${plain?fmt(v):`<span style="background:${band(v).bg};color:${band(v).fg};padding:0 8px;border-radius:8px">${fmt(v)}</span>`}</div><div class="s">${s}</div></div>`}
+function econChart(rows){
+ const mw=($('#main')&&$('#main').clientWidth)||1000,W=Math.round(Math.max(300,innerWidth>=900?mw/2-40:mw-30)),H=250,pl=44,pr=50,pt=34,pb=24,g=S.settings.goal;
+ const d=rows.map((r,i)=>{const cl=r.ym<E.curYm;const inv=cl?r.invReal:r.inv,ren=cl?r.rendaReal:r.renda;return{lbl:MES[i],proj:!cl,inv,rate:ren>0?inv/ren:null}});
+ const mx=Math.max(1,...d.map(x=>x.inv))*1.08,mr=Math.max(g*1.4,...d.map(x=>x.rate||0))*1.1;
+ const yv=v=>pt+(H-pt-pb)*(1-v/mx),yr=v=>pt+(H-pt-pb)*(1-v/mr),gw=(W-pl-pr)/d.length,bw=Math.min(40,gw*.66),cx=i=>pl+gw*i+gw/2;
+ let s='';
+ for(let k=0;k<=4;k++){const v=mx*k/4,y=yv(v);s+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#eef2f0"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fmt0(v).replace('R$','').trim()}</text><text x="${W-pr+6}" y="${yr(mr*k/4)+4}">${pct(mr*k/4)}</text>`}
+ d.forEach((x,i)=>{const c=cx(i),top=yv(x.inv),h=Math.max(0,yv(0)-top);
+  s+=`<rect x="${c-bw/2}" y="${top}" width="${bw}" height="${h}" rx="3" fill="#4f6fb8" opacity="${x.proj?0.45:1}"><title>${x.lbl}: ${fmt(x.inv)}</title></rect>`;
+  if(x.inv>0){const lab=fmt0(x.inv).replace('R$','').trim();
+   s+=h>=lab.length*7+10?`<text x="${c}" y="${yv(0)-6}" transform="rotate(-90 ${c} ${yv(0)-6})" style="fill:#fff;font-weight:600">${lab}</text>`
+   :`<text x="${c}" y="${x.rate!=null&&Math.abs(yr(x.rate)-9-(top-4))<13?Math.min(top-4,yr(x.rate)-9)-13:top-4}" text-anchor="middle" style="fill:#334">${lab}</text>`}
+  s+=`<text x="${c}" y="${H-8}" text-anchor="middle">${x.lbl}</text>`});
+ s+=`<line x1="${pl}" x2="${W-pr}" y1="${yr(g)}" y2="${yr(g)}" stroke="#d2524b" stroke-dasharray="6 4"/><text x="${pl+4}" y="${yr(g)-5}" style="fill:#d2524b">meta ${pct(g)}</text>`;
+ const pts=d.map((x,i)=>x.rate==null?null:[cx(i),yr(x.rate),x]).filter(Boolean);
+ if(pts.length>1)s+=`<path d="${pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('')}" fill="none" stroke="#e07b39" stroke-width="2"/>`;
+ pts.forEach(([x,y,o])=>{s+=`<circle cx="${x}" cy="${y}" r="5" fill="${o.rate>=g?'#2e9e6a':'#e07b39'}" stroke="#fff" stroke-width="1.5"><title>${o.lbl}: ${pct(o.rate)}</title></circle><text x="${x}" y="${y-9}" text-anchor="middle" style="fill:#7a4a1c;font-weight:600">${pct(o.rate)}</text>`});
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="height:${H}px">${s}</svg>
+ <div><span class="sub" style="margin-right:12px"><span class="pill" style="background:#4f6fb8"></span>Investido (R$, eixo esq.)</span><span class="sub" style="margin-right:12px"><span class="pill" style="background:#e07b39"></span>% da renda (eixo dir.)</span><span class="sub">· barras claras = projeção · ponto verde = meta atingida</span></div>`;
+}
 function pDash(){
  const t=E.today,y=view.dashYear,cur=E.curYm;
  const bToday=dayBal(t),bEom=dayBal(lastDay(cur)),bEoy=dayBal(`${t.slice(0,4)}-12-31`);
@@ -378,11 +405,12 @@ function pDash(){
  <button class="btn" onclick="adjustModal()">Conferir saldo do banco</button></div>
  ${S.blank&&!S.txs.length?`<div class="note" style="margin-top:12px">Perfil novo. Comece em <a href="#" onclick="go('cfg');return false">Configurações</a> (saldo inicial ou importar backup) e depois cadastre receitas, contas e orçamento em Planejamento.</div>`:''}
  ${budAlert(cur)}${rev?`<div class="note" style="margin-top:12px">⚠️ ${rev} lançamentos importados precisam da sua confirmação. <a href="#" onclick="go('cfg');return false">Revisar agora</a></div>`:''}
- <div class="grid kpis" style="margin-top:14px">
+ <div style="display:none">
+  </div><div class="grid kpis k3" style="margin-top:10px">
   ${kpi('Saldo hoje',bToday,'fim do dia '+dmy(t))}
   ${kpi('Fim do mês',bEom,'projeção '+dmy(lastDay(cur)))}
-  ${kpi('Menor saldo (30 dias)',mn,`${dmy(mnD)} · ${neg} dia(s) negativo(s)`)}
   ${kpi('Fim do ano',bEoy,'31/12 projetado')}
+  </div><div class="grid kpis" style="margin-top:10px">
   ${kpi('Receitas do mês',ma.in,'realizado + previsto',true)}
   ${kpi('Despesas do mês',ma.out+ma.daily,'contas + diário + cartão',true)}
   ${kpi('Investido no mês',ma.inv,'aportes',true)}
@@ -392,12 +420,11 @@ function pDash(){
   <div class="card"><h2>Próxima entrada relevante</h2>${nextIn.map(i=>`<div class="row"><b>${esc(i.desc)}</b><span class="sp"></span>${dmy(i.date)} · <b class="pos">${fmt(i.amount)}</b></div>`).join('')||'<span class="sub">Nenhuma nos próximos 45 dias</span>'}</div>
   <div class="card"><h2>Próximas contas (15 dias)</h2><div class="list">${nextOut.map(i=>`<div class="it"><span>${dmy(i.date)}</span><span>${esc(i.desc)}</span><span class="sp"></span><b>${fmt(i.amount)}</b></div>`).join('')||'<span class="sub">Nada previsto</span>'}</div></div>
  </div>
- <div class="card" style="margin-top:14px"><div class="row"><h2>Evolução do saldo</h2><span class="sp"></span><span class="sub"><span class="pill" style="background:#2f6f5e"></span>realizado <span class="pill" style="background:#4f6fb8;margin-left:8px"></span>projeção · toque num ponto para ver o dia</span></div>${lineChart(pts)}</div>
  <div class="row" style="margin-top:18px"><h2 style="margin:0">Indicadores de</h2><select class="btn sm" onchange="view.dashYear=+this.value;render()">${years.map(x=>`<option ${+x===y?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="grid g2" style="margin-top:10px">
   <div class="card"><h2>Entradas x saídas</h2>${barChart(months,[{k:'in',l:'Entradas',c:'#2e9e6a'},{k:'out',l:'Saídas (inclui invest.)',c:'#d2524b'}])}</div>
   <div class="card"><h2>Gastos variáveis: planejado x realizado</h2>${barChart(months,[{k:'plan',l:'Orçamento',c:'#b9c6c1'},{k:'real',l:'Realizado (conta + cartão)',c:'#2f6f5e'}])}</div>
-  <div class="card"><h2>Economia mensal</h2>${barChart(months,[{k:'rate',l:'% investido da renda',c:'#4f6fb8'}],{line:S.settings.goal,fmtV:v=>pct(v)})}</div>
+  <div class="card"><h2>Economia mensal</h2>${econChart(ec.rows)}</div>
   <div class="card"><h2>Meta anual de ${pct(S.settings.goal)}</h2>
    <div class="row"><span>Investido (realizado)</span><span class="sp"></span><b>${fmt(ec.T.invReal)}</b></div>
    <div class="row"><span>Meta (sobre renda projetada do ano)</span><span class="sp"></span><b>${fmt(goalAmt)}</b></div>
@@ -462,13 +489,20 @@ function dayModal(d){
  <div class="list">${items||'<div class="sub">Sem lançamentos</div>'}</div>
  <div class="row" style="margin-top:14px"><button class="btn p" onclick="txModal(null,{date:'${d}',type:'diario',status:'realizado'})">+ Lançar neste dia</button></div>`);
 }
+const TGROUPS=[['Entrada',['entrada']],['Saída',['diario','saida'],['Gasto do dia','Conta fixa / outra saída']],['Fatura do cartão',['fatura']],['Investimento',['investimento','resgate'],['Aporte','Resgate']]];
+function typeChips(ty){
+ const gs=TGROUPS.slice();if(ty==='ajuste')gs.push(['Ajuste de saldo',['ajuste']]);if(ty==='compra_cartao')gs.push(['Compra no cartão',['compra_cartao']]);
+ const g=gs.find(x=>x[1].includes(ty));
+ return `<div class="chips" style="margin-top:12px">${gs.map(x=>`<button class="chip ${x===g?'on':''}" onclick="txSwitch('${x===g?ty:x[1][0]}')">${x[0]}</button>`).join('')}</div>`+
+ (g&&g[2]?`<div class="seg subseg">${g[1].map((k,i)=>`<button class="${k===ty?'on':''}" onclick="txSwitch('${k}')">${g[2][i]}</button>`).join('')}</div>`:'');
+}
 function txModal(id,def={}){
  const t=id?S.txs.find(x=>x.id===id):Object.assign({id:null,date:E.today,type:'diario',amount:'',desc:'',status:'realizado',income:false,cardId:(S.cards[0]||{}).id,category:''},def);
  const ty=t.type;
  const cats=S.categories.map(c=>`<option ${t.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('');
  const cardSel=`<div class="f"><label>Cartão</label><select id="tCard">${S.cards.map(c=>`<option value="${c.id}" ${t.cardId===c.id?'selected':''}>${esc(c.name)}${c.share!==1?` (sua parte ${pct(c.share)})`:''}</option>`).join('')}</select></div>`;
  modal(`<div class="row"><h2 style="margin:0">${id?'Editar':'Novo'} lançamento</h2><span class="sp"></span><button class="btn sm" onclick="closeM()">✕</button></div>
- <div class="chips" style="margin-top:12px">${Object.entries(TYPES).filter(([k])=>k!=='ajuste'||ty==='ajuste').map(([k,l])=>`<button class="chip ${ty===k?'on':''}" onclick="txSwitch('${k}')">${l}</button>`).join('')}</div>
+ ${typeChips(ty)}
  <input type="hidden" id="tType" value="${ty}">
  <div class="grid g2" style="gap:10px">
   <div class="f"><label>${ty==='fatura'?'Valor TOTAL da fatura':ty==='compra_cartao'?'Valor da compra':'Valor'}</label><input id="tAmt" inputmode="decimal" value="${t.amount!==''?String(ty==='fatura'&&t.total?t.total:t.amount).replace('.',','):''}" placeholder="0,00"></div>

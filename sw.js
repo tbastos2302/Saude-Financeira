@@ -1,4 +1,4 @@
-const C='sf-v7';const SHELL=['./','./index.html','./manifest.json','./icon.svg','./instrucoes.js'];
+const C='sf-v8';const SHELL=['./','./index.html','./manifest.json','./icon.svg','./instrucoes.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
